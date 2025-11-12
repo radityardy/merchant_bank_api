@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "merchant_bank_api/docs" // This is required for Swagger documentation
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files" // Corrected import path
@@ -29,7 +30,9 @@ func main() {
 	// API Routes
 	router.POST("/login", gin.WrapF(handlers.LoginHandler))
 	router.POST("/logout", gin.WrapF(handlers.LogoutHandler))
-	router.POST("/payment", gin.WrapF(handlers.PaymentHandler))
+	// Protected route with AuthMiddleware
+	paymentHandler := http.HandlerFunc(handlers.PaymentHandler)
+	router.POST("/payment", gin.WrapH(handlers.AuthMiddleware(paymentHandler)))
 
 	router.Run(":8080")
 }
