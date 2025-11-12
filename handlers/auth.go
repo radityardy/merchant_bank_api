@@ -5,9 +5,17 @@ import (
 	"merchant_bank_api/models"
 	"net/http"
 	"os"
+	"time"
+
+	"github.com/dgrijalva/jwt-go"
 )
 
-var loggedInCustomer *models.Customer
+var jwtKey = []byte("my_secret_key") // Should be stored securely
+
+type Claims struct {
+	Username string `json:"username"`
+	jwt.StandardClaims
+}
 
 // LoginHandler godoc
 // @Summary Login customer
@@ -39,8 +47,22 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 
 	for _, customer := range customers {
 		if customer.Username == creds.Username && customer.Password == creds.Password {
-			loggedInCustomer = &customer
-			json.NewEncoder(w).Encode(map[string]string{"message": "Login successful"})
+			expirationTime := time.Now().Add(5 * time.Minute)
+			claims := &Claims{
+				Username: creds.Username,
+				StandardClaims: jwt.StandardClaims{
+					ExpiresAt: expirationTime.Unix(),
+				},
+			}
+
+			token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+			tokenString, err := token.SignedString(jwtKey)
+			if err != nil {
+				http.Error(w, "Internal server error", http.StatusInternalServerError)
+				return
+			}
+
+			json.NewEncoder(w).Encode(map[string]string{"token": tokenString})
 			return
 		}
 	}
@@ -55,11 +77,7 @@ func LoginHandler(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} map[string]string
 // @Router /logout [post]
 func LogoutHandler(w http.ResponseWriter, r *http.Request) {
-	if loggedInCustomer == nil {
-		http.Error(w, "No customer logged in", http.StatusBadRequest)
-		return
-	}
-
-	loggedInCustomer = nil
-	json.NewEncoder(w).Encode(map[string]string{"message": "Logout successful"})
+	// For stateless JWT, logout is handled client-side by deleting the token.
+	// This endpoint can be used for any server-side cleanup if needed in the future.
+	json.NewEncoder(w).Encode(map[string]string{"message": "Logout successful. Please delete your token."})
 }
